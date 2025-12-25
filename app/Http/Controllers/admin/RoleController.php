@@ -10,7 +10,8 @@ use App\Exports\PermissionExport;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Imports\PermissionImport;
 use App\Models\Admin;
-use DB;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class RoleController extends Controller
 { 
@@ -177,10 +178,22 @@ class RoleController extends Controller
         $permissions = $request->permission;
 
         foreach ($permissions as $key => $item) {
-           $data['role_id'] = $request->role_id;
-           $data['permission_id'] = $item;
+           $role_id = $request->role_id;
+           $permission_id = $item;
 
-           DB::table('role_has_permissions')->insert($data);
+           // Check if the permission is already assigned to this role
+           $exists = DB::table('role_has_permissions')
+                       ->where('role_id', $role_id)
+                       ->where('permission_id', $permission_id)
+                       ->exists();
+
+           // Only insert if it doesn't already exist
+           if (!$exists) {
+               DB::table('role_has_permissions')->insert([
+                   'role_id' => $role_id,
+                   'permission_id' => $permission_id
+               ]);
+           }
         } //end foreach
 
         $notification = array(
@@ -216,7 +229,7 @@ class RoleController extends Controller
            $permissionNames = Permission::whereIn('id',$permissions)->pluck('name')->toArray();
            $role->syncPermissions($permissionNames);
         }else {
-            $role->$syncPermissions([]);
+            $role->syncPermissions([]);
         }
 
         $notification = array(
